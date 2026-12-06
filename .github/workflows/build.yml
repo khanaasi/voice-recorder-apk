@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project
+        run: |
+          set -e
+          if ls *.zip >/dev/null 2>&1; then
+            mkdir -p /tmp/proj
+            unzip -q "$(ls *.zip | head -n1)" -d /tmp/proj
+            F=$(find /tmp/proj -name settings.gradle.kts | head -n1)
+            echo "PROJ=$(dirname "$F")" >> "$GITHUB_ENV"
+          else
+            echo "PROJ=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - run: cd "$PROJ" && gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceRecorder-debug-apk
+          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/*.apk
